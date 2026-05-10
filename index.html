@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ESOL E1 Reading Practice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Lexend', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            line-height: 1.6;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Reading Pane - Fixed at top */
+        .reading-pane {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: white;
+            border-bottom: 3px solid #3b82f6;
+            max-height: 50vh;
+            overflow-y: auto;
+            padding: 1.25rem;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        /* Question Area */
+        .question-pane {
+            padding: 1.5rem;
+            padding-bottom: 6rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 1.25rem;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .instruction-step {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 10px;
+            background: #f1f5f9;
+            padding: 10px;
+            border-radius: 10px;
+        }
+
+        .step-badge {
+            background: #1e40af;
+            color: white;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            border: 2px solid #cbd5e0;
+            font-size: 18px !important;
+            margin-top: 1rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .choice-btn {
+            width: 100%;
+            text-align: left;
+            padding: 1rem;
+            border: 2px solid #cbd5e0;
+            border-radius: 0.75rem;
+            margin-top: 0.5rem;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .feedback-box {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            font-weight: 700;
+            text-align: center;
+            display: none;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 1.1rem;
+            border-radius: 1rem;
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-top: 1rem;
+        }
+
+        .btn-check { background-color: #1e40af; color: white; }
+        .btn-next { background-color: #16a34a; color: white; }
+
+        .correct-input, .choice-correct { border-color: #16a34a !important; background-color: #f0fdf4 !important; }
+        .wrong-input, .choice-wrong { border-color: #dc2626 !important; background-color: #fef2f2 !important; }
+
+        .hidden { display: none !important; }
+
+        .progress-bar {
+            display: flex;
+            gap: 6px;
+            justify-content: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: #e2e8f0; }
+        .dot-active { background: #3b82f6; }
+        .dot-done { background: #16a34a; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="app" class="max-w-md mx-auto min-h-screen">
+        
+        <!-- MAIN MENU -->
+        <div id="menu-view" class="p-6">
+            <header class="py-8 text-center">
+                <h1 class="text-3xl font-black text-slate-900 leading-tight">Household Tasks</h1>
+                <p class="text-blue-600 font-bold uppercase text-xs tracking-widest mt-2">Reading Practice</p>
+            </header>
+
+            <div id="task-list" class="space-y-4 mt-4"></div>
+        </div>
+
+        <!-- INTERACTIVE READING VIEW -->
+        <div id="reading-view" class="hidden h-full flex flex-col">
+            <!-- Top Navigation -->
+            <div class="bg-white p-3 border-b flex items-center justify-between z-50">
+                <button onclick="showMenu()" class="text-blue-600 font-bold flex items-center">
+                    <span class="text-xl mr-1">←</span> Menu
+                </button>
+                <span id="nav-title" class="font-bold text-xs text-slate-400 uppercase"></span>
+                <div class="w-10"></div>
+            </div>
+
+            <!-- Sticky Reading Content -->
+            <div id="reading-content" class="reading-pane"></div>
+
+            <!-- Question Area -->
+            <div class="question-pane">
+                <div id="progress-dots" class="progress-bar"></div>
+                
+                <div id="question-card" class="card">
+                    <div id="q-number" class="text-xs font-bold text-blue-600 uppercase mb-1"></div>
+                    <div id="q-text" class="text-lg font-bold text-slate-900 leading-snug"></div>
+                    
+                    <div id="answer-area">
+                        <!-- Input or Choices injected here -->
+                    </div>
+                    
+                    <div id="feedback" class="feedback-box"></div>
+
+                    <button id="check-btn" onclick="verifyAnswer()" class="btn-action btn-check mt-4">Check Answer</button>
+                    <button id="next-btn" onclick="nextQuestion()" class="btn-action btn-next hidden mt-4">Next Question →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- COMPLETION MODAL -->
+        <div id="modal" class="fixed inset-0 bg-slate-900/90 hidden z-[100] flex items-center justify-center p-6">
+            <div class="bg-white p-8 rounded-3xl w-full max-w-xs text-center shadow-2xl">
+                <div class="text-6xl mb-4">🌟</div>
+                <h2 class="text-2xl font-bold mb-2">Excellent!</h2>
+                <p class="text-slate-600 mb-8 font-medium">You finished this task practice.</p>
+                <button onclick="showMenu()" class="w-full bg-blue-600 text-white py-4 rounded-xl font-bold">Back to Menu</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const appData = [
+            {
+                title: "Clean the kitchen",
+                time: "15 minutes",
+                icon: "🍳",
+                needs: "a sponge, washing-up liquid, a rubbish bag, multi-purpose spray, a broom and dustpan",
+                steps: [
+                    "Clear the table of any leftover food.",
+                    "Put dirty dishes in the sink or dishwasher.",
+                    "Use a sponge and soapy water to scrub the worktops.",
+                    "Use multi-purpose spray to wipe the hob.",
+                    "Take the rubbish bag to the bin outside.",
+                    "Sweep the floor to remove crumbs."
+                ],
+                tips: ["Wash dishes as you use them.", "Keep a cloth nearby for spills.", "Never mix different cleaning liquids."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "kitchen" },
+                    { type: 'text', q: "What is the first thing you do?", a: "clear" },
+                    { type: 'text', q: "What do you use to scrub the worktops?", a: "sponge" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "sweep" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["cleaning instructions", "safety instructions", "cooking instructions"], a: 0 }
+                ]
+            },
+            {
+                title: "Do the gardening",
+                time: "30 minutes",
+                icon: "🌿",
+                needs: "garden gloves, a trowel, a watering can, a rake, a garden waste bag",
+                steps: [
+                    "Put on your garden gloves.",
+                    "Use the rake to gather old leaves.",
+                    "Put the leaves into the waste bag.",
+                    "Use a trowel to pull out any weeds.",
+                    "Use the watering can to water the plants.",
+                    "Put your tools back in the shed."
+                ],
+                tips: ["Do this in the morning or evening.", "Wear a sun hat if it is hot.", "Keep sharp tools away from children."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "gardening" },
+                    { type: 'text', q: "What is the first thing you do?", a: "gloves" },
+                    { type: 'text', q: "What do you use to water the plants?", a: "can" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "shed" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["cooking instructions", "gardening instructions", "washing-up instructions"], a: 1 }
+                ]
+            },
+            {
+                title: "Tidy the bedroom",
+                time: "10 minutes",
+                icon: "🛏️",
+                needs: "a laundry basket, a coat hanger, a dusting cloth, a hoover (vacuum cleaner)",
+                steps: [
+                    "Make the bed.",
+                    "Put dirty clothes in the laundry basket.",
+                    "Use a coat hanger to hang up clean jackets.",
+                    "Use a cloth to dust the desk and shelves.",
+                    "Put books and toys away.",
+                    "Hoover the carpet."
+                ],
+                tips: ["Open the window for fresh air.", "Don’t leave clothes on the floor.", "Keep your shoes in the wardrobe."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "bedroom" },
+                    { type: 'text', q: "What is the first thing you do?", a: "bed" },
+                    { type: 'text', q: "What do you use to dust the desk?", a: "cloth" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "hoover" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["tidying instructions", "safety instructions", "washing instructions"], a: 0 }
+                ]
+            },
+            {
+                title: "Do the washing",
+                time: "20 minutes",
+                icon: "🧼", /* Better icon than picnic basket */
+                needs: "a laundry basket, washing powder, fabric softener, a drying rack (airer)",
+                steps: [
+                    "Sort the clothes into light and dark colours.",
+                    "Put a load of clothes into the washing machine.",
+                    "Add the washing powder to the drawer.",
+                    "Add fabric softener for a nice smell.",
+                    "Press the 'Start' button.",
+                    "Hang the wet clothes on the drying rack."
+                ],
+                tips: ["Check the pockets before washing.", "Do not overload the machine.", "Keep washing powder in a high cupboard."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "washing" },
+                    { type: 'text', q: "What is the first thing you do?", a: "sort" },
+                    { type: 'text', q: "What do you put in the drawer?", a: "powder" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "rack" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["cleaning instructions", "gardening instructions", "washing instructions"], a: 2 }
+                ]
+            },
+            {
+                title: "Clean the bathroom",
+                time: "15 minutes",
+                icon: "🛁",
+                needs: "a basket, disinfectant wipes, a toilet brush, toilet cleaner, glass cleaner and a cloth, a brush and mop",
+                steps: [
+                    "Pick up dirty towels.",
+                    "Use a disinfectant wipe to clean the sink.",
+                    "Use a toilet brush to clean the inside of the toilet.",
+                    "Use a disinfectant wipe to clean the outside of the toilet.",
+                    "Use glass cleaner to clean the mirror.",
+                    "Put items in the proper place.",
+                    "Brush and mop the floor."
+                ],
+                tips: ["Do this every day.", "Keep all your cleaning products in one place.", "Keep dangerous chemicals away from children."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "bathroom" },
+                    { type: 'text', q: "What is the first thing you do?", a: "towels" },
+                    { type: 'text', q: "What do you use to clean the mirror?", a: "glass" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "mop" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["cleaning instructions", "safety instructions", "washing instructions"], a: 0 }
+                ]
+            },
+            {
+                title: "Wash the car",
+                time: "20 minutes",
+                icon: "🚗",
+                needs: "a bucket, car shampoo, a large sponge, a hosepipe, a microfibre cloth",
+                steps: [
+                    "Rinse the car with the hosepipe to remove loose dirt.",
+                    "Mix the car shampoo with warm water in the bucket.",
+                    "Use the sponge to scrub the car from the top down.",
+                    "Use the hosepipe to rinse off all the soap.",
+                    "Use the microfibre cloth to dry the windows.",
+                    "Put the bucket and hosepipe back in the garage."
+                ],
+                tips: ["Do not wash the car in direct sunlight.", "Use a separate sponge for the wheels.", "Always lock the car doors before you start."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "car" },
+                    { type: 'text', q: "What is the first thing you do?", a: "rinse" },
+                    { type: 'text', q: "What do you use to scrub the car?", a: "sponge" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "garage" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["cleaning instructions", "cooking instructions", "gardening instructions"], a: 0 }
+                ]
+            },
+            {
+                title: "Set the table",
+                time: "5 minutes",
+                icon: "🍽️",
+                needs: "place mats, dinner plates, knives and forks, water glasses, napkins",
+                steps: [
+                    "Clear any clutter off the table.",
+                    "Put a place mat down for every person.",
+                    "Put a dinner plate in the centre of each mat.",
+                    "Place the fork on the left and the knife on the right.",
+                    "Put a water glass above the knife.",
+                    "Put a folded napkin next to each fork."
+                ],
+                tips: ["Make sure the table is clean before you start.", "Carry knives carefully by the handle.", "Ask an adult for help with heavy plates."],
+                questions: [
+                    { type: 'text', q: "What is the text about?", a: "table" },
+                    { type: 'text', q: "What is the first thing you do?", a: "clear" },
+                    { type: 'text', q: "Where do you put the water glass?", a: "knife" },
+                    { type: 'text', q: "What is the last thing you need to do?", a: "napkin" },
+                    { type: 'choice', q: "The text is a set of:", choices: ["washing instructions", "setting the table instructions", "safety instructions"], a: 1 }
+                ]
+            }
+        ];
+
+        let currentTaskIdx = 0;
+        let currentQuestionIdx = 0;
+
+        function renderMenu() {
+            const list = document.getElementById('task-list');
+            list.innerHTML = appData.map((task, i) => `
+                <button onclick="startLesson(${i})" class="w-full bg-white p-5 rounded-2xl flex items-center border border-slate-200 active:scale-[0.98] transition shadow-sm">
+                    <div class="bg-blue-50 p-4 rounded-xl mr-4 text-3xl">${task.icon}</div>
+                    <div class="text-left">
+                        <span class="block font-extrabold text-slate-800 text-lg">${task.title}</span>
+                        <span class="text-xs font-bold text-blue-500 uppercase">${task.time}</span>
+                    </div>
+                </button>
+            `).join('');
+        }
+
+        function showMenu() {
+            document.getElementById('menu-view').classList.remove('hidden');
+            document.getElementById('reading-view').classList.add('hidden');
+            document.getElementById('modal').classList.add('hidden');
+            window.scrollTo(0,0);
+        }
+
+        function startLesson(idx) {
+            currentTaskIdx = idx;
+            currentQuestionIdx = 0;
+            const data = appData[idx];
+            
+            document.getElementById('menu-view').classList.add('hidden');
+            document.getElementById('reading-view').classList.remove('hidden');
+            document.getElementById('nav-title').innerText = data.title;
+
+            // Set up Reading Text
+            document.getElementById('reading-content').innerHTML = `
+                <h2 class="text-xl font-extrabold text-slate-900 mb-1">${data.title} in ${data.time}</h2>
+                <div class="mb-4">
+                    <p class="text-xs font-black text-blue-700 uppercase mb-1">You need:</p>
+                    <p class="text-sm font-bold text-slate-600">${data.needs}.</p>
+                </div>
+                <div class="space-y-1">
+                    ${data.steps.map((s, i) => `
+                        <div class="instruction-step">
+                            <span class="step-badge">${i+1}</span>
+                            <p class="text-sm font-bold text-slate-800">${s}</p>
+                        </div>
+                    `).join('')}
+                </div>
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                    <p class="text-xs font-black text-amber-600 uppercase mb-2">Tips:</p>
+                    <ul class="space-y-1">
+                        ${data.tips.map(tip => `<li class="text-sm font-bold text-slate-600 flex items-start"><span class="mr-2">•</span>${tip}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+
+            updateQuestionUI();
+        }
+
+        function updateQuestionUI() {
+            const task = appData[currentTaskIdx];
+            const q = task.questions[currentQuestionIdx];
+            
+            // Progress Dots
+            const dots = document.getElementById('progress-dots');
+            dots.innerHTML = task.questions.map((_, i) => {
+                let status = "dot";
+                if (i === currentQuestionIdx) status += " dot-active";
+                if (i < currentQuestionIdx) status += " dot-done";
+                return `<div class="${status}"></div>`;
+            }).join('');
+
+            // Question Text
+            document.getElementById('q-number').innerText = `Question ${currentQuestionIdx + 1} of ${task.questions.length}`;
+            document.getElementById('q-text').innerText = q.q;
+            
+            const area = document.getElementById('answer-area');
+            area.innerHTML = '';
+
+            if (q.type === 'text') {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = 'user-answer';
+                input.placeholder = "Type your answer...";
+                input.autocomplete = "off";
+                area.appendChild(input);
+                document.getElementById('check-btn').classList.remove('hidden');
+                input.focus();
+            } else {
+                q.choices.forEach((choice, i) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'choice-btn';
+                    btn.innerText = choice;
+                    btn.onclick = () => selectChoice(i);
+                    area.appendChild(btn);
+                });
+                document.getElementById('check-btn').classList.add('hidden');
+            }
+            
+            document.getElementById('feedback').style.display = "none";
+            document.getElementById('next-btn').classList.add('hidden');
+        }
+
+        function verifyAnswer() {
+            const task = appData[currentTaskIdx];
+            const q = task.questions[currentQuestionIdx];
+            const input = document.getElementById('user-answer');
+            const feedback = document.getElementById('feedback');
+            const val = input.value.toLowerCase().trim();
+
+            if (val === "") return;
+
+            if (val.includes(q.a.toLowerCase())) {
+                input.className = "correct-input";
+                input.disabled = true;
+                showFeedback(true, "✅ Correct!");
+            } else {
+                input.className = "wrong-input";
+                showFeedback(false, "❌ Try again");
+                shakeCard();
+            }
+        }
+
+        function selectChoice(index) {
+            const task = appData[currentTaskIdx];
+            const q = task.questions[currentQuestionIdx];
+            const btns = document.querySelectorAll('.choice-btn');
+            
+            if (index === q.a) {
+                btns[index].className = "choice-btn choice-correct";
+                btns.forEach(b => b.disabled = true);
+                showFeedback(true, "✅ Correct!");
+            } else {
+                btns[index].className = "choice-btn choice-wrong";
+                showFeedback(false, "❌ Try again");
+                shakeCard();
+                setTimeout(() => {
+                    btns[index].className = "choice-btn";
+                }, 1000);
+            }
+        }
+
+        function showFeedback(correct, msg) {
+            const feedback = document.getElementById('feedback');
+            feedback.style.display = "block";
+            feedback.className = `feedback-box ${correct ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`;
+            feedback.innerHTML = msg;
+            
+            if (correct) {
+                document.getElementById('check-btn').classList.add('hidden');
+                document.getElementById('next-btn').classList.remove('hidden');
+            }
+        }
+
+        function nextQuestion() {
+            const task = appData[currentTaskIdx];
+            if (currentQuestionIdx < task.questions.length - 1) {
+                currentQuestionIdx++;
+                updateQuestionUI();
+            } else {
+                document.getElementById('modal').classList.remove('hidden');
+            }
+        }
+
+        function shakeCard() {
+            const card = document.getElementById('question-card');
+            card.style.animation = "shake 0.4s";
+            setTimeout(() => card.style.animation = "", 400);
+        }
+
+        document.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                const checkBtn = document.getElementById('check-btn');
+                const nextBtn = document.getElementById('next-btn');
+                if (!checkBtn.classList.contains('hidden')) {
+                    verifyAnswer();
+                } else if (!nextBtn.classList.contains('hidden')) {
+                    nextQuestion();
+                }
+            }
+        });
+
+        renderMenu();
+    </script>
+</body>
+</html>
